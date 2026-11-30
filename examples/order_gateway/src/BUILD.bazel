@@ -1,0 +1,30 @@
+load("@rules_cc//cc:defs.bzl", "cc_binary", "cc_library")
+
+# The code of the order gateway: one order path, written imperatively
+# (imperative/), monadically (monadic/) and with pipes (piped/), each folder
+# holding one formulation as order_path.hpp, a template on its collaborators.
+# domain/ holds the data, wire formats, collaborators and failure types they
+# share. This package holds the scenarios, which the program and the tests
+# share, and the program that runs all three formulations side by side. Beside
+# src/, examples/order_gateway/tests/ holds every test and
+# examples/order_gateway/benchmarks/ the formulations timed against opaque
+# collaborators of their own, with the report.
+
+package(default_visibility = ["//examples/order_gateway:__subpackages__"])
+
+cc_library(
+    name = "scenarios",
+    hdrs = ["scenarios.hpp"],
+    deps = ["//examples/order_gateway/src/domain"],
+)
+
+cc_binary(
+    name = "main",
+    srcs = ["main.cpp"],
+    deps = [
+        ":scenarios",
+        "//examples/order_gateway/src/imperative",
+        "//examples/order_gateway/src/monadic",
+        "//examples/order_gateway/src/piped",
+    ],
+)

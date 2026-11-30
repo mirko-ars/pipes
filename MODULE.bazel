@@ -1,0 +1,22 @@
+module(name = "pipes")
+
+bazel_dep(name = "platforms", version = "1.1.0")
+bazel_dep(name = "rules_cc", version = "0.2.26")
+bazel_dep(name = "catch2", version = "3.15.1")
+bazel_dep(name = "google_benchmark", version = "1.10.0")
+
+# Formatting, as in prime: //tools/cpp:clang_format runs the llvm module's clang-format.
+bazel_dep(name = "aspect_rules_lint", version = "2.9.1")
+
+# The compiler is fetched, not taken from the system. The library relies on both
+# deducing this and std::expected, and no compiler installed here has both.
+# hermetic-llvm (hermeticbuild/hermetic-llvm, as in prime) brings clang, libc++
+# and glibc stubs as declared inputs, so no compiler, header or library of the host
+# takes part in a build. The version matches prime's.
+bazel_dep(name = "llvm", version = "0.8.26")
+
+llvm = use_extension("@llvm//extensions:llvm.bzl", "llvm")
+llvm.version(llvm_version = "22.1.8")
+use_repo(llvm, "llvm-project")
+
+register_toolchains("@llvm//toolchain:all")

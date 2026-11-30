@@ -1,0 +1,21 @@
+build --cxxopt=-std=c++23
+build --copt=-Wall
+build --copt=-Wextra
+build --copt=-Wpedantic
+build --copt=-Werror
+build --copt=-Wno-missing-braces
+
+# Third-party headers are included with -isystem, so -Werror applies to our code only.
+build --features=external_include_paths
+build --host_features=external_include_paths
+
+# Fail instead of falling back to a C++ toolchain detected on the host.
+build --repo_env=BAZEL_DO_NOT_DETECT_CPP_TOOLCHAIN=1
+
+test --test_output=errors
+
+# No convenience symlinks into the output base (bazel-bin, bazel-out, ...): the source
+# tree holds sources only.
+build --symlink_prefix=/
+
+try-import %workspace%/user.bazelrc

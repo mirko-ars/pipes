@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# Formats the staged files with //tools/cpp:clang_format.
+# Enable with: git config core.hooksPath githooks
+set -euo pipefail
+
+mapfile -t files < <(git diff --cached --name-only --diff-filter=d)
+if [[ ${#files[@]} -eq 0 ]]; then
+  exit 0
+fi
+
+before=$(git diff -- "${files[@]}" | git hash-object --stdin)
+bazel run //tools/cpp:clang_format -- "${files[@]}"
+after=$(git diff -- "${files[@]}" | git hash-object --stdin)
+
+if [[ $before != "$after" ]]; then
+  echo "pre-commit: //tools/cpp:clang_format changed staged files; review and stage them, then commit again." >&2
+  exit 1
+fi

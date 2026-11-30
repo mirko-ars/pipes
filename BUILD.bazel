@@ -1,0 +1,38 @@
+load("@rules_cc//cc:defs.bzl", "cc_library")
+
+package(default_visibility = ["//visibility:public"])
+
+# The library has three layers, in dependency order. core/ is the algebra and
+# depends on nothing; elementary/ and error/ build on core/ and not on each
+# other.
+
+cc_library(
+    name = "core",
+    hdrs = glob(["include/pipes/core/*.hpp"]) + ["include/pipes/core.hpp"],
+    strip_include_prefix = "include",
+)
+
+cc_library(
+    name = "elementary",
+    hdrs = glob(["include/pipes/elementary/*.hpp"]) + ["include/pipes/elementary.hpp"],
+    strip_include_prefix = "include",
+    deps = [":core"],
+)
+
+cc_library(
+    name = "error",
+    hdrs = glob(["include/pipes/error/*.hpp"]) + ["include/pipes/error.hpp"],
+    strip_include_prefix = "include",
+    deps = [":core"],
+)
+
+cc_library(
+    name = "pipes",
+    hdrs = ["include/pipes/pipes.hpp"],
+    strip_include_prefix = "include",
+    deps = [
+        ":core",
+        ":elementary",
+        ":error",
+    ],
+)

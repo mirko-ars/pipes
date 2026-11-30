@@ -1,0 +1,70 @@
+load("@rules_cc//cc:defs.bzl", "cc_library", "cc_test")
+
+# Every test of the order gateway. A test is named after the header it tests,
+# in a folder named after that header's folder in src/ (imperative/
+# order_path.cpp tests src/imperative/order_path.hpp), and its target is
+# <folder>_<name>. The directory says it is a test, so the files take no _test
+# suffix.
+
+# Counts allocations (allocations.hpp): a test that links it replaces the
+# global operator new (counting_new.cpp).
+cc_library(
+    name = "allocation_counter",
+    testonly = True,
+    srcs = ["counting_new.cpp"],
+    hdrs = ["allocations.hpp"],
+    alwayslink = True,
+    deps = ["//examples/order_gateway/src/domain"],
+)
+
+cc_test(
+    name = "allocations",
+    size = "small",
+    srcs = ["allocations.cpp"],
+    deps = [
+        ":allocation_counter",
+        "@catch2//:catch2_main",
+    ],
+)
+
+cc_test(
+    name = "domain_collaborators",
+    size = "small",
+    srcs = ["domain/collaborators.cpp"],
+    deps = [
+        "//examples/order_gateway/src/domain",
+        "@catch2//:catch2_main",
+    ],
+)
+
+# Each formulation on its own.
+[cc_test(
+    name = formulation + "_order_path",
+    size = "small",
+    srcs = [formulation + "/order_path.cpp"],
+    deps = [
+        ":allocation_counter",
+        "//examples/order_gateway/src:scenarios",
+        "//examples/order_gateway/src/" + formulation,
+        "//examples/order_gateway/src/domain",
+        "@catch2//:catch2_main",
+    ],
+) for formulation in [
+    "imperative",
+    "monadic",
+    "piped",
+]]
+
+# The formulations compared.
+cc_test(
+    name = "equivalence",
+    size = "small",
+    srcs = ["equivalence.cpp"],
+    deps = [
+        "//examples/order_gateway/src:scenarios",
+        "//examples/order_gateway/src/imperative",
+        "//examples/order_gateway/src/monadic",
+        "//examples/order_gateway/src/piped",
+        "@catch2//:catch2_main",
+    ],
+)

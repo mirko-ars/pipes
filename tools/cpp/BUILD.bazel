@@ -1,0 +1,8 @@
+load("@aspect_rules_lint//format:defs.bzl", "format_multirun")
+
+# bazel run //tools/cpp:clang_format        formats the C++ files
+# bazel run //tools/cpp:clang_format.check  only checks them
+format_multirun(
+    name = "clang_format",
+    cc = "@llvm//tools:clang-format",
+)

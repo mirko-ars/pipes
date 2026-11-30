@@ -1,0 +1,67 @@
+load("@rules_cc//cc:defs.bzl", "cc_binary", "cc_library")
+
+# The order path of examples/order_gateway as a monadic chain against the same
+# path as a pipeline of pipes in three variants, with the imperative baseline
+# as the reference. Each formulation file runs the gateway's formulation
+# against the opaque collaborators of opaque_collaborators.hpp, and is compiled
+# as a translation unit of its own, with its collaborators in a namespace of
+# its own. The benchmark links all five.
+#
+# Run it optimized:  bazel run -c opt //examples/order_gateway/benchmarks:order_path
+
+# Rounds of constant work that the session and the log do with each result in
+# :order_path_result_work, in place of the real work that :order_path leaves out.
+RESULT_WORK = 25
+
+# Benchmark suffix: (namespace, file, extra defines, the gateway's formulation).
+# pipeline_library_inlining and pipeline are the same file, with the library's
+# ALWAYS_INLINE on (the default) and off.
+FORMULATIONS = {
+    "imperative": ("imperative", "imperative.cpp", [], "imperative"),
+    "monadic_chain": ("monadic", "monadic_chain.cpp", [], "monadic"),
+    "pipeline_library_inlining": ("piped_inlined", "pipeline.cpp", [], "piped"),
+    "pipeline_error_handlers_out_of_line": (
+        "piped_handlers_out_of_line",
+        "pipeline_error_handlers_out_of_line.cpp",
+        [],
+        "piped",
+    ),
+    "pipeline": ("piped", "pipeline.cpp", ["PIPES_ALWAYS_INLINE=0"], "piped"),
+}
+
+# Benchmark binary: rounds of result work. RESULT_WORK acts in the collaborators,
+# so each binary has its own build of the five formulations.
+BINARIES = {
+    "order_path": 0,
+    "order_path_result_work": RESULT_WORK,
+}
+
+[cc_library(
+    name = binary + "_" + formulation,
+    srcs = [file],
+    textual_hdrs = ["opaque_collaborators.hpp"],
+    local_defines = [
+        "FORMULATION_NAMESPACE=" + namespace,
+        "RESULT_WORK=%d" % rounds,
+    ] + defines,
+    # The collaborators log the rejection tags of piped, so every formulation
+    # depends on it; the dict drops the duplicate for the pipelines.
+    deps = [
+        "//:core",
+        "//:error",
+        "//examples/order_gateway/src/domain",
+    ] + list({
+        "//examples/order_gateway/src/" + gateway_formulation: None,
+        "//examples/order_gateway/src/piped": None,
+    }.keys()),
+) for binary, rounds in BINARIES.items()
+  for formulation, (namespace, file, defines, gateway_formulation) in FORMULATIONS.items()]
+
+[cc_binary(
+    name = binary,
+    srcs = ["order_path_benchmark.cpp"],
+    deps = [binary + "_" + formulation for formulation in FORMULATIONS] + [
+        "//examples/order_gateway/src/domain",
+        "@google_benchmark//:benchmark_main",
+    ],
+) for binary in BINARIES]

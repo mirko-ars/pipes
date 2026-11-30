@@ -1,0 +1,13 @@
+load("@rules_cc//cc:defs.bzl", "cc_library")
+
+# The order path written with pipes.
+cc_library(
+    name = "piped",
+    hdrs = ["order_path.hpp"],
+    visibility = ["//examples/order_gateway:__subpackages__"],
+    deps = [
+        "//:core",
+        "//:error",
+        "//examples/order_gateway/src/domain",
+    ],
+)

@@ -1,0 +1,9 @@
+load("@rules_cc//cc:defs.bzl", "cc_library")
+
+# The order path written imperatively: the baseline.
+cc_library(
+    name = "imperative",
+    hdrs = ["order_path.hpp"],
+    visibility = ["//examples/order_gateway:__subpackages__"],
+    deps = ["//examples/order_gateway/src/domain"],
+)

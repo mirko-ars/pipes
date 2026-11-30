@@ -1,0 +1,12 @@
+load("@rules_cc//cc:defs.bzl", "cc_library")
+
+# The order path written monadically, with std::expected.
+cc_library(
+    name = "monadic",
+    hdrs = ["order_path.hpp"],
+    visibility = ["//examples/order_gateway:__subpackages__"],
+    deps = [
+        "//:core",
+        "//examples/order_gateway/src/domain",
+    ],
+)

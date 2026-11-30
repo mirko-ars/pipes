@@ -1,0 +1,49 @@
+load("@rules_cc//cc:defs.bzl", "cc_binary")
+
+# One small program per pipe, named after it and grouped by layer as in
+# include/pipes/: bazel run //examples/pipes:elementary_select. Each shows only
+# how the pipe is used, and depends only on the layers it uses.
+
+[cc_binary(
+    name = "core_" + name,
+    srcs = ["core/" + name + ".cpp"],
+    deps = ["//:core"],
+) for name in [
+    "compose",
+    "pipeline",
+]]
+
+[cc_binary(
+    name = "elementary_" + name,
+    srcs = ["elementary/" + name + ".cpp"],
+    deps = [
+        "//:core",
+        "//:elementary",
+    ],
+) for name in [
+    "identity",
+    "constant",
+    "construct",
+    "decompose",
+    "select",
+    "drop_first",
+    "take_first",
+    "drop_all",
+    "reverse",
+    "conditional",
+    "as_pipe",
+    "debug",
+    "debug_both",
+    "trace",
+]]
+
+[cc_binary(
+    name = "error_" + name,
+    srcs = ["error/" + name + ".cpp"],
+    deps = [
+        "//:core",
+        "//:error",
+    ],
+) for name in [
+    "forwards_rejections",
+]]

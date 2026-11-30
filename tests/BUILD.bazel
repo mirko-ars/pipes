@@ -1,0 +1,64 @@
+load("@rules_cc//cc:defs.bzl", "cc_test")
+
+# One test per header, named after the header and grouped by layer as in
+# include/pipes/. Each test depends only on the layer it tests.
+#
+# Each test is built twice: as <layer>_<name> with the library's ALWAYS_INLINE
+# annotations, which are on by default, and as <layer>_<name>_no_inline with
+# them switched off.
+INLINING = {
+    "": [],
+    "_no_inline": ["PIPES_ALWAYS_INLINE=0"],
+}
+
+[cc_test(
+    name = "core_" + name + suffix,
+    size = "small",
+    srcs = ["core/" + name + ".cpp"],
+    deps = [
+        "//:core",
+        "@catch2//:catch2_main",
+    ],
+    local_defines = defines,
+) for suffix, defines in INLINING.items() for name in [
+    "language",
+    "bind",
+    "composition",
+    "pack",
+    "pipeline",
+    "parallel_routes",
+]]
+
+[cc_test(
+    name = "elementary_" + name + suffix,
+    size = "small",
+    srcs = ["elementary/" + name + ".cpp"],
+    deps = [
+        "//:core",
+        "//:elementary",
+        "@catch2//:catch2_main",
+    ],
+    local_defines = defines,
+) for suffix, defines in INLINING.items() for name in [
+    "identity",
+    "constant",
+    "construct",
+    "select",
+    "conditional",
+    "as_pipe",
+    "debug",
+]]
+
+[cc_test(
+    name = "error_" + name + suffix,
+    size = "small",
+    srcs = ["error/" + name + ".cpp"],
+    deps = [
+        "//:core",
+        "//:error",
+        "@catch2//:catch2_main",
+    ],
+    local_defines = defines,
+) for suffix, defines in INLINING.items() for name in [
+    "rejection",
+]]
