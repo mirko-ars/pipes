@@ -10,10 +10,12 @@
 #include <string_view>
 
 #include "examples/order_gateway/src/domain/data.hpp"
+#include "examples/order_gateway/src/domain/input_format.hpp"
 #include "examples/order_gateway/src/domain/output_format.hpp"
 
 namespace gateway {
 
+// Keyed by symbols padded as the input format carries them: see pad_symbol.
 using symbol_table = std::map<std::string, instrument, std::less<>>;
 
 struct position_book
@@ -116,18 +118,10 @@ struct collaborators
 inline collaborators make_collaborators()
 {
     collaborators c;
-    c.symbols.emplace("ACME", instrument{1, 25, 100, 10'000});
-    c.symbols.emplace("GLOBEX", instrument{2, 5, 10, 500});
+    c.symbols.emplace(pad_symbol("ACME"), instrument{1, 25, 100, 10'000});
+    c.symbols.emplace(pad_symbol("GLOBEX"), instrument{2, 5, 10, 500});
     c.positions.positions[2] = 450;
     return c;
-}
-
-// Every formulation is an aggregate of references to the collaborators: these,
-// or the benchmark's, which have the same members.
-template<typename OrderPath, typename Collaborators>
-OrderPath connect(Collaborators &c)
-{
-    return OrderPath{c.symbols, c.positions, c.ids, c.out, c.log};
 }
 
 }  // namespace gateway

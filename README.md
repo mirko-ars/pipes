@@ -14,7 +14,7 @@ bazel test //...                                    # every test
 bazel run //examples/tour:foundations               # pipes, composition, pipelines
 bazel run //examples/order_gateway/src:main         # one order path, three formulations
 bazel run //examples/pipes:elementary_select        # one pipe on its own; any core_ or elementary_ name
-bazel run -c opt //examples/order_gateway/benchmarks:order_path   # monadic chain against pipes
+bazel run -c opt //examples/order_gateway/benchmarks:pipeline -- accepted 1000000   # one benchmark, one outcome
 ```
 
 The build is hermetic: no compiler, header or library of the host takes part in it. The library relies on both deducing `this` and `std::expected`, so `MODULE.bazel` takes clang 22.1.8 from the `llvm` module ([hermetic-llvm](https://github.com/hermeticbuild/hermetic-llvm)), as prime does. The module supplies the compiler, libc++ and the glibc 2.28 headers and stubs as declared inputs. Binaries run on any Linux with glibc 2.28 or later. `.bazelrc` sets `BAZEL_DO_NOT_DETECT_CPP_TOOLCHAIN=1`, so a build fails rather than fall back to a compiler it finds on the host. The first build downloads the toolchain, and later builds reuse it. Catch2 and Google Benchmark come from the Bazel Central Registry.
@@ -85,34 +85,38 @@ The library lives in `namespace pipes`. `FWD` and `RETURNS` are macros, so they 
 
 `examples/order_gateway/benchmarks/REPORT.md` gives the method and the latest results.
 
-`//examples/order_gateway/benchmarks:order_path` times the complete order path of the order gateway in five formulations. Each is a file in `examples/order_gateway/benchmarks/` that runs one of the gateway's formulations (`src/imperative/`, `src/monadic/`, `src/piped/`) against the opaque collaborators of `opaque_collaborators.hpp`. The gateway's formulations are templates on their collaborators for this reason, and `order_path` in each is the formulation with the collaborators of `src/domain/collaborators.hpp`:
+`examples/order_gateway/benchmarks/` times the complete order path of the order gateway in four formulations. Each is a program of its own, built from one self-contained file named after it, whose `handle` runs one of the gateway's formulations (`src/imperative/`, `src/monadic/`, `src/piped/`) against the opaque collaborators of `opaque_collaborators.hpp`. The gateway's formulations are templates on their collaborators for this reason: the tests run them with the collaborators of `src/domain/collaborators.hpp`, and the benchmarks with the opaque ones:
 
-| Benchmark suffix | File | Formulation |
+| Target | File | Formulation |
 | --- | --- | --- |
-| `imperative` | `imperative.cpp` | the baseline: the tests the problem requires and nothing else |
-| `monadic_chain` | `monadic_chain.cpp` | `std::expected` and `and_then` |
-| `pipeline_library_inlining` | `pipeline.cpp` | pipes, with the library's `ALWAYS_INLINE` (`always_inline` and `flatten`) on, its default |
-| `pipeline_error_handlers_out_of_line` | `pipeline_error_handlers_out_of_line.cpp` | the line above, with the sink's three error overloads marked `noinline`; the repair in `round_to_tick` stays in line |
-| `pipeline` | `pipeline.cpp`, built with `-DPIPES_ALWAYS_INLINE=0` | pipes, without annotations |
+| `:imperative` | `imperative.cpp` | the baseline: the tests the problem requires and nothing else |
+| `:monadic_chain` | `monadic_chain.cpp` | `std::expected` and `and_then` |
+| `:pipeline` | `pipeline.cpp` | pipes |
+| `:pipeline_error_handlers_out_of_line` | `pipeline_error_handlers_out_of_line.cpp` | pipes, with the sink's three error overloads marked `noinline`; the repair in `round_to_tick` stays in line |
 
-`examples/order_gateway/benchmarks/BUILD.bazel` compiles each file as a translation unit of its own, names in `FORMULATION_NAMESPACE` a namespace of its own for that unit's collaborators, and links all five into one program. Each formulation needs its own translation unit because `ALWAYS_INLINE` is chosen per translation unit, and `pipeline.cpp` is built both with and without it.
+`examples/order_gateway/benchmarks/BUILD.bazel` builds each program in several variants, and compiles every file of one program with the same defines. `:<name>` uses the library with its `ALWAYS_INLINE` (`always_inline` and `flatten`) on, its default. `:<name>_no_inline` builds the same files with `-DPIPES_ALWAYS_INLINE=0`, the library without annotations. `pipeline_error_handlers_out_of_line` measures the library inlined, so it has no `_no_inline` build. The baseline and the monadic chain do not use the library, so they are the same in both builds. Each of these is built again as `:<name>_result_work`, in which the session and the log do 25 rounds of constant work with each result (`RESULT_WORK`, in `opaque_collaborators.hpp`) before their out-of-line call, standing in for the work a real handler does.
 
-Each message is handed to every formulation, one call per iteration, and there is one message per outcome: accepted, each failure in the order of the stage that detects it, and the off-tick price that stage 5 repairs. The collaborators are the dummies of `opaque_collaborators.hpp`. They do no real work and are never inlined, so the time measured is the chain itself plus one call to each collaborator that the path reaches.
-
-A real session and a real log do work with the result they receive, and `:order_path` leaves it out. `:order_path_result_work` puts it in. In `opaque_collaborators.hpp`, `session::write` and the reject log's functions are inline, and before their out-of-line call they do `RESULT_WORK` rounds of a dependent multiply-add. With 25 rounds, clang does not inline them into any formulation. Every formulation calls them, and the linker (`--icf=safe`) folds the identical copies of all five into one function, so every formulation runs the same work at the same address. The macro defaults to 0, which adds nothing. The second target sets it to `RESULT_WORK` in `examples/order_gateway/benchmarks/BUILD.bazel`.
-
-Run it with `-c opt`. Without it, the code is compiled unoptimized and the numbers mean nothing.
-
-The times move with the clock frequency, and a frequency governor such as `powersave` changes the clock from one benchmark to the next. On such a machine the same benchmark has measured anywhere between 11 and 15 ns, which is more than the differences between the formulations. `examples/order_gateway/benchmarks/cycles.py` counts core cycles instead, which do not depend on the clock. It runs each benchmark under `perf` in a process of its own, pinned to one core, and reports cycles and instructions per call:
+A program takes the name of an outcome and a number of iterations, builds that outcome's message, checks that the message takes the path it is named for, and hands it to the formulation once per iteration:
 
 ```sh
-python3 examples/order_gateway/benchmarks/cycles.py                                  # needs perf, with perf_event_paranoid at most 2
-python3 examples/order_gateway/benchmarks/cycles.py --target order_path_result_work   # with work where results are handled
+bazel run -c opt //examples/order_gateway/benchmarks:monadic_chain -- risk_breach 1000000
+```
+
+There is one message per outcome, and each file holds its own table of them: accepted, each failure in the order of the stage that detects it, and the off-tick price that stage 5 repairs. The collaborators do no real work. `opaque_collaborators.cpp` defines them in a translation unit of their own, and the build has no link-time optimization, so no formulation can inline them or see what they do, and the cost measured is the chain itself plus one call to each collaborator that the path reaches.
+
+Build them with `-c opt`. Without it, the code is compiled unoptimized and the numbers mean nothing.
+
+Times move with the clock frequency, and a frequency governor such as `powersave` changes the clock from one benchmark to the next. On such a machine the same benchmark has measured anywhere between 11 and 15 ns, which is more than the differences between the formulations. The programs therefore time nothing themselves, and `examples/order_gateway/benchmarks/cycles.py` counts core cycles instead, which do not depend on the clock. It runs each program for each outcome under `perf` in a process of its own, pinned to one core, once for 10 million iterations and once for 50 million, and reports cycles and instructions per call from the difference. By default it measures five programs side by side: the four formulations with the library inlined, and `pipeline_no_inline`. It also reports the clock the calls ran at, from the same difference in `task-clock`, as a check:
+
+```sh
+python3 examples/order_gateway/benchmarks/cycles.py                                     # needs perf, with perf_event_paranoid at most 2
+python3 examples/order_gateway/benchmarks/cycles.py --result-work                       # the _result_work builds
+python3 examples/order_gateway/benchmarks/cycles.py --programs imperative imperative_no_inline   # any programs of the package
 ```
 
 The core shares its execution units with its hyper-thread sibling. Whatever runs on the sibling makes every call slower, by about half on an i7-10700, and so does a sibling waiting in the `POLL` idle state, which the kernel counts as idle. The script reads the sibling's busy time from `/proc/stat` and its polling time from `cpuidle`, and repeats any run during which the sibling was busy or polling for more than 5% of the time. With that check, two measurements of the same binary agree to within a cycle or two.
 
-Where the code lands in memory also changes its cost: moving every function by 16 bytes, with no instruction changed, has moved single benchmarks by up to 6 cycles, more than some of the differences between formulations. The script therefore builds the benchmark in four layouts. `LAYOUT_SHIFT` in `order_path_benchmark.cpp` places 0, 16, 32 or 48 bytes of padding ahead of all of its functions. Each cell of the report is the mean over the layouts, followed by the lowest and the highest layout in brackets. A difference between two formulations whose brackets do not overlap does not depend on the layout. `--layouts` and `--runs` change how many layouts and measurements are taken. `--avoid-branch-boundaries` builds every layout with `-mbranches-within-32B-boundaries`, which keeps branches from ending on a 32-byte boundary, where Skylake-derived cores lose time. A full run of one target takes about 20 minutes.
+Where the code lands in memory also changes its cost: moving every function by 16 bytes, with no instruction changed, has moved single benchmarks by up to 6 cycles, more than some of the differences between formulations. The script therefore builds the programs in four layouts. `LAYOUT_SHIFT`, in each benchmark's file, places 0, 16, 32 or 48 bytes of padding ahead of all of its functions. Each cell of the report is the mean over the layouts, followed by the lowest and the highest layout in brackets. A difference between two formulations whose brackets do not overlap does not depend on the layout. The script runs every program without address space randomization (`setarch -R`): with it, each process lands at addresses of its own, and now and then a whole run of the same program took 5 to 20% longer. `--layouts` and `--runs` change how many layouts and measurements are taken. `--avoid-branch-boundaries` builds every layout with `-mbranches-within-32B-boundaries`, which keeps branches from ending on a 32-byte boundary, where Skylake-derived cores lose time. A full run takes 20 to 30 minutes.
 
 The flags are those of the fetched toolchain (`-O2`, plus `-fPIC`, `-fstack-protector` and `-fno-omit-frame-pointer`), and the compiler is clang 22 only. GCC inlines differently: see the note on `ALWAYS_INLINE` in `include/pipes/core/language.hpp`.
 

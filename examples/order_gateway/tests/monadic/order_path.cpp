@@ -22,7 +22,8 @@ SCENARIO("The monadic formulation handles every message", "[gateway][monadic]")
             {
                 for (const auto &s : scenarios()) {
                     INFO(s.name);
-                    const auto o = run<monadic::order_path>(s.bytes);
+                    const auto o =
+                        run<monadic::basic_order_path<collaborators>>(s.bytes);
 
                     REQUIRE(o.accepted == s.rejection.empty());
                     REQUIRE(o.rejected_as == s.rejection);
@@ -42,8 +43,10 @@ SCENARIO(
 
         WHEN("The formulation handles both")
         {
-            const auto repaired = run<monadic::order_path>(off_tick);
-            const auto expected = run<monadic::order_path>(on_tick);
+            const auto repaired =
+                run<monadic::basic_order_path<collaborators>>(off_tick);
+            const auto expected =
+                run<monadic::basic_order_path<collaborators>>(on_tick);
 
             THEN("It accepts the first at the nearest tick, as the second")
             {
@@ -67,7 +70,8 @@ SCENARIO(
                 for (const auto &s : scenarios()) {
                     INFO(s.name);
                     REQUIRE(
-                        allocations_while_handling<monadic::order_path>(
+                        allocations_while_handling<
+                            monadic::basic_order_path<collaborators>>(
                             s.bytes) == 0);
                 }
             }

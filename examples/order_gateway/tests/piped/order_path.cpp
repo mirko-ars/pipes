@@ -22,7 +22,8 @@ SCENARIO("The pipes formulation handles every message", "[gateway][piped]")
             {
                 for (const auto &s : scenarios()) {
                     INFO(s.name);
-                    const auto o = run<piped::order_path>(s.bytes);
+                    const auto o =
+                        run<piped::basic_order_path<collaborators>>(s.bytes);
 
                     REQUIRE(o.accepted == s.rejection.empty());
                     REQUIRE(o.rejected_as == s.rejection);
@@ -41,8 +42,10 @@ SCENARIO("The pipes formulation repairs an off-tick price", "[gateway][piped]")
 
         WHEN("The formulation handles both")
         {
-            const auto repaired = run<piped::order_path>(off_tick);
-            const auto expected = run<piped::order_path>(on_tick);
+            const auto repaired =
+                run<piped::basic_order_path<collaborators>>(off_tick);
+            const auto expected =
+                run<piped::basic_order_path<collaborators>>(on_tick);
 
             THEN("It accepts the first at the nearest tick, as the second")
             {
@@ -65,8 +68,9 @@ SCENARIO(
                 for (const auto &s : scenarios()) {
                     INFO(s.name);
                     REQUIRE(
-                        allocations_while_handling<piped::order_path>(
-                            s.bytes) == 0);
+                        allocations_while_handling<
+                            piped::basic_order_path<collaborators>>(s.bytes) ==
+                        0);
                 }
             }
         }

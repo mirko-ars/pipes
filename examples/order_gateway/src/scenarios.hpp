@@ -90,7 +90,7 @@ template<typename OrderPath, auto Handle = &OrderPath::handle>
 outcome run(byte_view bytes)
 {
     auto c = make_collaborators();
-    const auto path = connect<OrderPath>(c);
+    const OrderPath path{c};
     const bool accepted = (path.*Handle)(bytes);
     return {accepted, c.log.last, c.out.last};
 }

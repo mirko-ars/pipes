@@ -23,7 +23,9 @@ SCENARIO(
             {
                 for (const auto &s : scenarios()) {
                     INFO(s.name);
-                    const auto o = run<imperative::order_path>(s.bytes);
+                    const auto o =
+                        run<imperative::basic_order_path<collaborators>>(
+                            s.bytes);
 
                     REQUIRE(o.accepted == s.rejection.empty());
                     REQUIRE(o.rejected_as == s.rejection);
@@ -44,8 +46,10 @@ SCENARIO(
 
         WHEN("The formulation handles both")
         {
-            const auto repaired = run<imperative::order_path>(off_tick);
-            const auto expected = run<imperative::order_path>(on_tick);
+            const auto repaired =
+                run<imperative::basic_order_path<collaborators>>(off_tick);
+            const auto expected =
+                run<imperative::basic_order_path<collaborators>>(on_tick);
 
             THEN("It accepts the first at the nearest tick, as the second")
             {
@@ -69,7 +73,8 @@ SCENARIO(
                 for (const auto &s : scenarios()) {
                     INFO(s.name);
                     REQUIRE(
-                        allocations_while_handling<imperative::order_path>(
+                        allocations_while_handling<
+                            imperative::basic_order_path<collaborators>>(
                             s.bytes) == 0);
                 }
             }

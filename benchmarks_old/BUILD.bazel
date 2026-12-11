@@ -1,0 +1,42 @@
+load("@rules_cc//cc:defs.bzl", "cc_binary", "cc_library")
+
+# Chapter 6's order path as a monadic chain (§6.2) against the same path as a pipeline
+# of pipes (§6.3) in three variants, with the imperative baseline (§6.1.3) as the
+# reference. Each formulation is a self-contained file that also compiles on its own,
+# for Compiler Explorer; the benchmark includes all five.
+#
+# Run it optimized:  bazel run -c opt //benchmarks:order_path
+
+# Rounds of constant work that the session and the log do with each result in
+# :order_path_result_work, in place of the real work that :order_path leaves out.
+RESULT_WORK = 25
+
+cc_library(
+    name = "formulations",
+    textual_hdrs = [
+        "6.1 imperative baseline.cpp",
+        "6.2 monadic chain.cpp",
+        "6.3 pipeline (library-only inlining).cpp",
+        "6.3 pipeline (library-only inlining, error handlers out of line).cpp",
+        "6.3 pipeline.cpp",
+    ],
+)
+
+cc_binary(
+    name = "order_path",
+    srcs = ["order_path_benchmark.cpp"],
+    deps = [
+        ":formulations",
+        "@google_benchmark//:benchmark_main",
+    ],
+)
+
+cc_binary(
+    name = "order_path_result_work",
+    srcs = ["order_path_benchmark.cpp"],
+    local_defines = ["RESULT_WORK=%d" % RESULT_WORK],
+    deps = [
+        ":formulations",
+        "@google_benchmark//:benchmark_main",
+    ],
+)
