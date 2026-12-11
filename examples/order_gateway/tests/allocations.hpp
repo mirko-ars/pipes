@@ -13,14 +13,14 @@ namespace gateway {
 // The number of allocations so far.
 std::size_t allocations();
 
-// The number of allocations while OrderPath, connected to fresh collaborators,
+// The number of allocations while OrderPath, given fresh collaborators,
 // handles bytes. Catch2 may allocate when it enters a section, so call this
 // within one section.
 template<typename OrderPath, auto Handle = &OrderPath::handle>
 std::size_t allocations_while_handling(byte_view bytes)
 {
     auto c = make_collaborators();
-    const auto path = connect<OrderPath>(c);
+    const OrderPath path{c};
 
     const std::size_t before = allocations();
     (path.*Handle)(bytes);

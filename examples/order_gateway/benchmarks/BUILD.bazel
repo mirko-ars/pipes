@@ -1,67 +1,75 @@
 load("@rules_cc//cc:defs.bzl", "cc_binary", "cc_library")
 
 # The order path of examples/order_gateway as a monadic chain against the same
-# path as a pipeline of pipes in three variants, with the imperative baseline
-# as the reference. Each formulation file runs the gateway's formulation
-# against the opaque collaborators of opaque_collaborators.hpp, and is compiled
-# as a translation unit of its own, with its collaborators in a namespace of
-# its own. The benchmark links all five.
+# path as a pipeline of pipes in two variants, with the imperative baseline as
+# the reference. Each formulation is a program of its own, built from one
+# self-contained file named after it, that runs one of the gateway's
+# formulations against the opaque collaborators, which opaque_collaborators.cpp
+# defines out of sight of the formulations.
 #
-# Run it optimized:  bazel run -c opt //examples/order_gateway/benchmarks:order_path
+# Each program is built with the library's ALWAYS_INLINE on (<name>) and off
+# (<name>_no_inline), except pipeline_error_handlers_out_of_line, which
+# measures the library inlined. Each of those is built again with RESULT_WORK
+# rounds of constant work in the session and the log (<name>_result_work,
+# <name>_no_inline_result_work), in place of the real work the collaborators
+# leave out. Every file of one program is compiled with the same defines.
+#
+# cycles.py measures them. Run one optimized, for one outcome:
+#   bazel run -c opt //examples/order_gateway/benchmarks:pipeline -- accepted 1000000
 
 # Rounds of constant work that the session and the log do with each result in
-# :order_path_result_work, in place of the real work that :order_path leaves out.
+# the _result_work programs; see opaque_collaborators.hpp.
 RESULT_WORK = 25
 
-# Benchmark suffix: (namespace, file, extra defines, the gateway's formulation).
-# pipeline_library_inlining and pipeline are the same file, with the library's
-# ALWAYS_INLINE on (the default) and off.
+# Variant: the suffix of its targets, and the defines for every file of them.
+VARIANTS = {
+    "": [],
+    "_no_inline": ["PIPES_ALWAYS_INLINE=0"],
+    "_result_work": ["RESULT_WORK=%d" % RESULT_WORK],
+    "_no_inline_result_work": [
+        "PIPES_ALWAYS_INLINE=0",
+        "RESULT_WORK=%d" % RESULT_WORK,
+    ],
+}
+
+# The variants with the library inlined.
+INLINED = ["", "_result_work"]
+
+# Formulation: what it runs, besides the domain and the collaborators, and the
+# variants it is built in.
 FORMULATIONS = {
-    "imperative": ("imperative", "imperative.cpp", [], "imperative"),
-    "monadic_chain": ("monadic", "monadic_chain.cpp", [], "monadic"),
-    "pipeline_library_inlining": ("piped_inlined", "pipeline.cpp", [], "piped"),
+    "imperative": (["//examples/order_gateway/src/imperative"], VARIANTS),
+    "monadic_chain": (["//examples/order_gateway/src/monadic"], VARIANTS),
+    "pipeline": (["//examples/order_gateway/src/piped"], VARIANTS),
     "pipeline_error_handlers_out_of_line": (
-        "piped_handlers_out_of_line",
-        "pipeline_error_handlers_out_of_line.cpp",
-        [],
-        "piped",
+        [
+            "//:core",
+            "//:error",
+            "//examples/order_gateway/src/piped",
+        ],
+        INLINED,
     ),
-    "pipeline": ("piped", "pipeline.cpp", ["PIPES_ALWAYS_INLINE=0"], "piped"),
 }
 
-# Benchmark binary: rounds of result work. RESULT_WORK acts in the collaborators,
-# so each binary has its own build of the five formulations.
-BINARIES = {
-    "order_path": 0,
-    "order_path_result_work": RESULT_WORK,
-}
-
+# The collaborators log the rejection tags of piped, so they depend on it.
 [cc_library(
-    name = binary + "_" + formulation,
-    srcs = [file],
-    textual_hdrs = ["opaque_collaborators.hpp"],
-    local_defines = [
-        "FORMULATION_NAMESPACE=" + namespace,
-        "RESULT_WORK=%d" % rounds,
-    ] + defines,
-    # The collaborators log the rejection tags of piped, so every formulation
-    # depends on it; the dict drops the duplicate for the pipelines.
+    name = "collaborators" + suffix,
+    srcs = ["opaque_collaborators.cpp"],
+    hdrs = ["opaque_collaborators.hpp"],
+    local_defines = defines,
     deps = [
-        "//:core",
-        "//:error",
         "//examples/order_gateway/src/domain",
-    ] + list({
-        "//examples/order_gateway/src/" + gateway_formulation: None,
-        "//examples/order_gateway/src/piped": None,
-    }.keys()),
-) for binary, rounds in BINARIES.items()
-  for formulation, (namespace, file, defines, gateway_formulation) in FORMULATIONS.items()]
+        "//examples/order_gateway/src/piped",
+    ],
+) for suffix, defines in VARIANTS.items()]
 
 [cc_binary(
-    name = binary,
-    srcs = ["order_path_benchmark.cpp"],
-    deps = [binary + "_" + formulation for formulation in FORMULATIONS] + [
+    name = formulation + suffix,
+    srcs = [formulation + ".cpp"],
+    local_defines = VARIANTS[suffix],
+    deps = deps + [
+        "collaborators" + suffix,
         "//examples/order_gateway/src/domain",
-        "@google_benchmark//:benchmark_main",
+        "@google_benchmark//:benchmark",
     ],
-) for binary in BINARIES]
+) for formulation, (deps, suffixes) in FORMULATIONS.items() for suffix in suffixes]

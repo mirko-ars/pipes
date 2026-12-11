@@ -5,10 +5,10 @@
 //   quantity (8 bytes)
 #pragma once
 
-#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -38,11 +38,20 @@ inline std::uint16_t read_version(byte_view bytes)
     return detail::read_at<std::uint16_t>(bytes, 0);
 }
 
+// A symbol as the message carries it: cut or NUL-padded to symbol_size bytes.
+// A symbol table keys its instruments by padded symbols, so that read_symbol
+// need not look for where a symbol ends.
+inline std::string pad_symbol(std::string_view symbol)
+{
+    std::string padded(symbol.substr(0, symbol_size));
+    padded.resize(symbol_size, '\0');
+    return padded;
+}
+
+// The symbol with its padding: see pad_symbol.
 inline std::string_view read_symbol(byte_view body)
 {
-    const std::string_view padded{
-        reinterpret_cast<const char *>(body.data()), symbol_size};
-    return padded.substr(0, padded.find('\0'));
+    return {reinterpret_cast<const char *>(body.data()), symbol_size};
 }
 
 inline side read_side(byte_view body)
@@ -73,7 +82,7 @@ inline std::vector<std::byte> make_message(
     std::byte *const body = bytes.data() + header_size;
 
     std::memcpy(bytes.data(), &version, sizeof version);
-    std::memcpy(body, symbol.data(), std::min(symbol.size(), symbol_size));
+    std::memcpy(body, pad_symbol(symbol).data(), symbol_size);
     body[symbol_size] = side_to_byte(direction);
     std::memcpy(body + symbol_size + 1, &price, sizeof price);
     std::memcpy(body + symbol_size + 1 + sizeof price, &size, sizeof size);

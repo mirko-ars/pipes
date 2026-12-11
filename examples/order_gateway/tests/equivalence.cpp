@@ -20,10 +20,16 @@ SCENARIO("Equivalence of the formulations", "[gateway][formulations]")
             {
                 for (const auto &s : scenarios()) {
                     INFO(s.name);
-                    const auto baseline = run<imperative::order_path>(s.bytes);
+                    const auto baseline =
+                        run<imperative::basic_order_path<collaborators>>(
+                            s.bytes);
 
-                    REQUIRE(run<monadic::order_path>(s.bytes) == baseline);
-                    REQUIRE(run<piped::order_path>(s.bytes) == baseline);
+                    REQUIRE(
+                        run<monadic::basic_order_path<collaborators>>(
+                            s.bytes) == baseline);
+                    REQUIRE(
+                        run<piped::basic_order_path<collaborators>>(s.bytes) ==
+                        baseline);
                 }
             }
         }

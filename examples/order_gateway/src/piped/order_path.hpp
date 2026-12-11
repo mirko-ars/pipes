@@ -3,9 +3,9 @@
 // before it, including stage 5, which repairs one rejection and forwards the
 // others.
 //
-// It is a template on its collaborators, so that the benchmark can run it
-// against collaborators of its own; order_path runs it against those of
-// domain/collaborators.hpp. A stage that holds a collaborator is a template on
+// It is a template on its collaborators, so that the tests can run it against
+// those of domain/collaborators.hpp and the benchmark against collaborators of
+// its own. A stage that holds a collaborator is a template on
 // that collaborator's type.
 #pragma once
 
@@ -14,7 +14,6 @@
 #include <pipes/core.hpp>
 #include <pipes/error.hpp>
 
-#include "examples/order_gateway/src/domain/collaborators.hpp"
 #include "examples/order_gateway/src/domain/data.hpp"
 #include "examples/order_gateway/src/domain/input_format.hpp"
 #include "examples/order_gateway/src/domain/output_format.hpp"
@@ -39,7 +38,7 @@ struct risk_breach : pipes::error_tag
 {};
 
 // The stages. A stage derives from forwards_rejections, so its first
-// initializer is the base's, written {}: resolve_instrument{{}, symbols}
+// initializer is the base's, written {}: resolve_instrument{{}, with.symbols}
 // rather than resolve_instrument{symbols}.
 struct decode_header : pipes::forwards_rejections
 {
@@ -254,11 +253,7 @@ struct submit
 template<typename Collaborators>
 struct basic_order_path
 {
-    const decltype(Collaborators::symbols) &symbols;
-    const decltype(Collaborators::positions) &positions;
-    decltype(Collaborators::ids) &ids;
-    decltype(Collaborators::out) &out;
-    decltype(Collaborators::log) &log;
+    Collaborators &with;
 
     // The complete order path.
     bool handle(byte_view bytes) const
@@ -266,20 +261,18 @@ struct basic_order_path
         auto handle_order = pipes::pipeline{
             decode_header{},
             decode_body{},
-            resolve_instrument{{}, symbols},
+            resolve_instrument{{}, with.symbols},
             validate_price{},
             round_to_tick{},
             validate_quantity{},
-            check_risk{{}, positions},
-            assign_id{{}, ids},
+            check_risk{{}, with.positions},
+            assign_id{{}, with.ids},
             encode{},
-            submit{out, log},
+            submit{with.out, with.log},
         };
 
         return handle_order(bytes);
     }
 };
-
-using order_path = basic_order_path<collaborators>;
 
 }  // namespace gateway::piped

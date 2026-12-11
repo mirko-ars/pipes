@@ -1,7 +1,7 @@
 // The monadic formulation, with recovery by or_else as stage 5. It is a
-// template on its collaborators, so that the benchmark can run it against
-// collaborators of its own; order_path runs it against those of
-// domain/collaborators.hpp. A stage that holds a collaborator is a template on
+// template on its collaborators, so that the tests can run it against those of
+// domain/collaborators.hpp and the benchmark against collaborators of its own.
+// A stage that holds a collaborator is a template on
 // that collaborator's type.
 #pragma once
 
@@ -12,7 +12,6 @@
 
 #include <pipes/core/language.hpp>
 
-#include "examples/order_gateway/src/domain/collaborators.hpp"
 #include "examples/order_gateway/src/domain/data.hpp"
 #include "examples/order_gateway/src/domain/failures.hpp"
 #include "examples/order_gateway/src/domain/input_format.hpp"
@@ -185,33 +184,28 @@ struct round_to_tick
 template<typename Collaborators>
 struct basic_order_path
 {
-    const decltype(Collaborators::symbols) &symbols;
-    const decltype(Collaborators::positions) &positions;
-    decltype(Collaborators::ids) &ids;
-    decltype(Collaborators::out) &out;
-    decltype(Collaborators::log) &log;
+    Collaborators &with;
 
     // The chain.
     bool handle(byte_view bytes) const
     {
         const auto result = decode_header{}(bytes)
                                 .and_then(decode_body{})
-                                .and_then(resolve_instrument{symbols})
+                                .and_then(resolve_instrument{with.symbols})
                                 .and_then(validate_price{})
                                 .or_else(round_to_tick{})
                                 .and_then(validate_quantity{})
-                                .and_then(check_risk{positions})
-                                .transform(assign_id{ids})
+                                .and_then(check_risk{with.positions})
+                                .transform(assign_id{with.ids})
                                 .transform(encode{});
 
         if (!result) {
-            std::visit([&](auto &&r) { log.rejected(FWD(r)); }, result.error());
+            std::visit(
+                [&](auto &&r) { with.log.rejected(FWD(r)); }, result.error());
             return false;
         }
-        return out.write(*result);
+        return with.out.write(*result);
     }
 };
-
-using order_path = basic_order_path<collaborators>;
 
 }  // namespace gateway::monadic

@@ -2,19 +2,19 @@
 // those of src/domain/collaborators.hpp. They do no more than lets every path
 // of the order path be taken: an order is rejected for the symbol UNLISTED, a
 // price off a tick of 5, a quantity off a lot of 10, or a quantity above the
-// position limit of 1'000'000. Each one stays a real call in the chain: DUMMY
-// keeps it from being inlined, and the empty asm statements keep the compiler
-// from deducing what it returns, or that it has no effect.
+// position limit of 1'000'000.
 //
-// This file is included by each formulation file, and BUILD.bazel compiles each
-// formulation file as a translation unit of its own, naming in
-// FORMULATION_NAMESPACE a namespace of its own for these collaborators. That
-// lets the five formulations share one program although ALWAYS_INLINE is chosen
-// per translation unit: pipeline_library_inlining and pipeline compile
-// pipeline.cpp with the library's annotations on and off. The two see different
-// definitions of the library's templates, but every instantiation involves a
-// type of its own namespace, so the linker never merges an annotated and an
-// unannotated copy.
+// Their functions are defined in opaque_collaborators.cpp, a translation unit
+// of its own. The build has no link-time optimization, so the compiler cannot
+// look into them while it compiles a formulation, and each stays a real call in
+// the chain, as the collaborators of a real gateway, in libraries of their own,
+// would.
+//
+// The session and the log are where a result is handled. Each does RESULT_WORK
+// rounds of constant work in line, standing in for what a real one does with a
+// result, and then calls out of line. BUILD.bazel sets it for the _result_work
+// programs; the default, 0, adds nothing. A round is a dependent multiply-add,
+// a few cycles.
 #pragma once
 
 #include <cstddef>
@@ -27,22 +27,11 @@
 #include "examples/order_gateway/src/domain/output_format.hpp"
 #include "examples/order_gateway/src/piped/order_path.hpp"
 
-#if defined(__clang__)
-#define DUMMY [[gnu::noinline]]
-#else
-#define DUMMY [[gnu::noipa]]
-#endif
-
-// The session and the log are where a result is handled. Each does RESULT_WORK
-// rounds of constant work in line, standing in for what a real one does with a
-// result, and then calls out of line. BUILD.bazel sets it for
-// :order_path_result_work; the default, 0, adds nothing. A round is a dependent
-// multiply-add, a few cycles.
 #ifndef RESULT_WORK
 #define RESULT_WORK 0
 #endif
 
-namespace FORMULATION_NAMESPACE {
+namespace opaque {
 
 inline void result_work()
 {
@@ -51,13 +40,6 @@ inline void result_work()
         x = x * 31 + static_cast<std::uint64_t>(i);
         asm volatile("" : "+r"(x));
     }
-}
-
-template<typename T>
-T opaque(T value)
-{
-    asm volatile("" : "+r"(value));
-    return value;
 }
 
 // find() and end() as on a map from symbol to instrument
@@ -96,6 +78,8 @@ struct session
 // formulation.
 struct reject_log
 {
+    // A failure, or a rejection tag and its payload, goes to the overload of
+    // record for its type.
     void rejected(const auto &failure, const auto &...payload) const
     {
         result_work();
@@ -128,12 +112,14 @@ struct reject_log
         const gateway::instrument &,
         gateway::quantity) const;
     void record(gateway::piped::unknown_symbol, std::string_view) const;
-    void
-    record(gateway::piped::risk_breach, gateway::quantity, gateway::quantity)
-        const;
+    void record(
+        gateway::piped::risk_breach,
+        gateway::quantity,
+        gateway::quantity) const;
 };
 
-// The members gateway::connect hands to a formulation.
+// What a formulation's basic_order_path refers to, as it refers to those of
+// src/domain/collaborators.hpp.
 struct collaborators
 {
     symbol_table symbols;
@@ -143,99 +129,7 @@ struct collaborators
     reject_log log;
 };
 
-collaborators dummies;
+// The collaborators every formulation runs against.
+extern collaborators dummies;
 
-// every symbol but UNLISTED resolves to this one instrument
-const symbol_table::entry any_symbol{
-    "ANY", gateway::instrument{1, 5, 10, 1'000'000}};
-
-DUMMY const symbol_table::entry *
-symbol_table::find(std::string_view symbol) const
-{
-    return opaque(symbol == "UNLISTED" ? &any_symbol + 1 : &any_symbol);
-}
-
-DUMMY const symbol_table::entry *symbol_table::end() const
-{
-    return opaque(&any_symbol + 1);
-}
-
-DUMMY gateway::quantity position_book::exposure_after(
-    const gateway::instrument &, gateway::side, gateway::quantity size) const
-{
-    return opaque(size);
-}
-
-DUMMY gateway::order_id id_generator::next()
-{
-    return opaque(gateway::order_id{1});
-}
-
-DUMMY bool session::send(const gateway::wire_buffer &)
-{
-    return opaque(true);
-}
-
-DUMMY void reject_log::record(gateway::truncated) const
-{
-    asm volatile("");
-}
-DUMMY void reject_log::record(gateway::bad_version) const
-{
-    asm volatile("");
-}
-DUMMY void reject_log::record(gateway::malformed) const
-{
-    asm volatile("");
-}
-DUMMY void reject_log::record(gateway::unknown_symbol) const
-{
-    asm volatile("");
-}
-DUMMY void reject_log::record(gateway::off_tick) const
-{
-    asm volatile("");
-}
-DUMMY void reject_log::record(gateway::bad_lot_size) const
-{
-    asm volatile("");
-}
-DUMMY void reject_log::record(gateway::risk_breach) const
-{
-    asm volatile("");
-}
-
-DUMMY void
-reject_log::record(gateway::piped::bad_version, std::uint16_t) const
-{
-    asm volatile("");
-}
-DUMMY void
-reject_log::record(gateway::piped::truncated, std::size_t) const
-{
-    asm volatile("");
-}
-DUMMY void
-reject_log::record(gateway::piped::malformed, std::size_t) const
-{
-    asm volatile("");
-}
-DUMMY void reject_log::record(
-    gateway::piped::bad_lot_size,
-    const gateway::instrument &,
-    gateway::quantity) const
-{
-    asm volatile("");
-}
-DUMMY void
-reject_log::record(gateway::piped::unknown_symbol, std::string_view) const
-{
-    asm volatile("");
-}
-DUMMY void reject_log::record(
-    gateway::piped::risk_breach, gateway::quantity, gateway::quantity) const
-{
-    asm volatile("");
-}
-
-}  // namespace FORMULATION_NAMESPACE
+}  // namespace opaque

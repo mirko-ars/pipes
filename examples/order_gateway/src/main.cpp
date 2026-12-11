@@ -34,9 +34,9 @@ int main()
 
     for (const auto &s : scenarios()) {
         cell(s.name);
-        cell(run<imperative::order_path>(s.bytes));
-        cell(run<monadic::order_path>(s.bytes));
-        cell(run<piped::order_path>(s.bytes));
+        cell(run<imperative::basic_order_path<collaborators>>(s.bytes));
+        cell(run<monadic::basic_order_path<collaborators>>(s.bytes));
+        cell(run<piped::basic_order_path<collaborators>>(s.bytes));
         std::println("");
     }
 }
