@@ -38,7 +38,7 @@ Both targets run the `llvm` module's clang-format, the same release as the compi
 ```
 include/pipes/
   core/         language.hpp (FWD, RETURNS), bind.hpp, composition.hpp, pack.hpp, pipeline.hpp
-  elementary/   identity, constant, construct, select, conditional, as_pipe, debug
+  elementary/   identity, constant, construct, select, conditional, ctconditional, as_pipe, debug
   error/        rejection.hpp
   core.hpp, elementary.hpp, error.hpp, pipes.hpp     umbrella headers
 tests/            one test per header, in the same three directories

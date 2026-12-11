@@ -45,6 +45,7 @@ INLINING = {
     "construct",
     "select",
     "conditional",
+    "ctconditional",
     "as_pipe",
     "debug",
 ]]
