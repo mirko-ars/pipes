@@ -70,9 +70,9 @@ inline quantity read_quantity(byte_view body)
         body, symbol_size + 1 + sizeof(price_ticks));
 }
 
-// Builds an input message, for the examples and the tests.
-inline std::vector<std::byte> make_message(
-    std::string_view symbol,
+// Builds an input message, for the program and the benchmarks.
+inline std::vector<std::byte>
+msg(std::string_view symbol,
     side direction,
     price_ticks price,
     quantity size,

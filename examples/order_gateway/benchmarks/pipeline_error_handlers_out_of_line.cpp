@@ -128,9 +128,9 @@ struct message_spec
 
 // The message in the gateway's input format, cut or padded to the length the
 // spec gives.
-std::vector<std::byte> make_message(const message_spec &spec)
+std::vector<std::byte> msg(const message_spec &spec)
 {
-    auto bytes = gateway::make_message(
+    auto bytes = gateway::msg(
         spec.symbol, gateway::side::buy, spec.price, spec.size, spec.version);
     bytes.resize(spec.length);
     return bytes;
@@ -195,7 +195,7 @@ int main(int argc, char **argv)
         }
     }
 
-    const std::vector<std::byte> m = make_message(chosen->spec);
+    const std::vector<std::byte> m = msg(chosen->spec);
     if (handle(m) != chosen->spec.accepted) {
         std::println(
             stderr,

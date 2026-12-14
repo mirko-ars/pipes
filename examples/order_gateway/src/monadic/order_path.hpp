@@ -1,5 +1,5 @@
 // The monadic formulation, with recovery by or_else as stage 5. It is a
-// template on its collaborators, so that the tests can run it against those of
+// template on its collaborators, so that main.cpp can run it against those of
 // domain/collaborators.hpp and the benchmark against collaborators of its own.
 // A stage that holds a collaborator is a template on
 // that collaborator's type.

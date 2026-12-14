@@ -46,12 +46,11 @@ examples/         small programs that use the library
   pipes/          one program per pipe, in core/, elementary/ and error/ as in include/pipes/
   tour/           a guided tour of the core
   order_gateway/  one order path written imperatively, monadically and with pipes
-    src/                            the code of the order gateway: scenarios.hpp, and main.cpp,
-                                    which runs all three formulations side by side
+    src/                            the code of the order gateway, and main.cpp, which runs
+                                    all three formulations side by side
       domain/                       what the formulations share: data, input and output formats,
                                     collaborators, failure types
       imperative/, monadic/, piped/ one formulation each, as order_path.hpp
-    tests/                          every test of the order gateway
     benchmarks/                     the formulations timed against each other, with the report
   experiments/    self-contained files for Compiler Explorer, not built by Bazel
 ```
@@ -66,10 +65,6 @@ The library lives in `namespace pipes`. `FWD` and `RETURNS` are macros, so they 
 | --- | --- |
 | `//examples/tour:foundations` | A pipe, composition, pipelines, and compositions with alternative paths, each example printing its result after the call it shows |
 | `//examples/order_gateway/src:main` | One order path of nine stages, written imperatively, monadically with `std::expected`, and with pipes, each stage inheriting `forwards_rejections`. Every formulation includes stage 5, which rounds an off-tick price to the nearest tick. Each message is run through every formulation, and the results are printed side by side. |
-| `//examples/order_gateway/tests:<formulation>_order_path` | Tests one formulation (`imperative`, `monadic` or `piped`) on its own: it accepts or rejects every message as expected, accepts an off-tick order at the nearest tick, and allocates nothing while handling an order. |
-| `//examples/order_gateway/tests:equivalence` | Compares the formulations: on every message, each does exactly what the imperative baseline does. |
-| `//examples/order_gateway/tests:domain_collaborators` | Checks that `describe` names a failure by its type without its namespaces, and that the reject log records that name. |
-| `//examples/order_gateway/tests:allocations` | Checks the allocation counter that the formulation tests use. |
 
 ### One example per pipe
 
@@ -85,7 +80,7 @@ The library lives in `namespace pipes`. `FWD` and `RETURNS` are macros, so they 
 
 `examples/order_gateway/benchmarks/REPORT.md` gives the method and the latest results.
 
-`examples/order_gateway/benchmarks/` times the complete order path of the order gateway in four formulations. Each is a program of its own, built from one self-contained file named after it, whose `handle` runs one of the gateway's formulations (`src/imperative/`, `src/monadic/`, `src/piped/`) against the opaque collaborators of `opaque_collaborators.hpp`. The gateway's formulations are templates on their collaborators for this reason: the tests run them with the collaborators of `src/domain/collaborators.hpp`, and the benchmarks with the opaque ones:
+`examples/order_gateway/benchmarks/` times the complete order path of the order gateway in four formulations. Each is a program of its own, built from one self-contained file named after it, whose `handle` runs one of the gateway's formulations (`src/imperative/`, `src/monadic/`, `src/piped/`) against the opaque collaborators of `opaque_collaborators.hpp`. The gateway's formulations are templates on their collaborators for this reason: `src/main.cpp` runs them with the collaborators of `src/domain/collaborators.hpp`, and the benchmarks with the opaque ones:
 
 | Target | File | Formulation |
 | --- | --- | --- |

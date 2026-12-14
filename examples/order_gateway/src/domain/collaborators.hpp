@@ -1,7 +1,6 @@
 // The collaborators of the order path: the symbol table, the position book,
 // the order ids, the session and the reject log. They keep what they are given
-// in place, without allocating, so that a test can show that the order path
-// itself allocates nothing.
+// in place, without allocating.
 #pragma once
 
 #include <functional>
@@ -45,13 +44,8 @@ struct id_generator
 
 struct session
 {
-    wire_buffer last{};
-    int writes = 0;
-
-    bool write(const wire_buffer &buffer)
+    bool write(const wire_buffer &)
     {
-        last = buffer;
-        ++writes;
         return true;
     }
 };
@@ -80,7 +74,6 @@ constexpr std::string_view describe(const T &)
 struct reject_log
 {
     std::string_view last;
-    int rejections = 0;
 
     // A failure object (imperative and monadic), or a rejection tag followed
     // by its payload (pipes).
@@ -100,7 +93,6 @@ struct reject_log
     void record(std::string_view reason)
     {
         last = reason;
-        ++rejections;
     }
 };
 

@@ -3,7 +3,7 @@
 // before it, including stage 5, which repairs one rejection and forwards the
 // others.
 //
-// It is a template on its collaborators, so that the tests can run it against
+// It is a template on its collaborators, so that main.cpp can run it against
 // those of domain/collaborators.hpp and the benchmark against collaborators of
 // its own. A stage that holds a collaborator is a template on
 // that collaborator's type.

@@ -1,6 +1,6 @@
-// The imperative baseline. It is a template on its collaborators, so that the
-// tests can run it against those of domain/collaborators.hpp and the benchmark
-// against collaborators of its own.
+// The imperative baseline. It is a template on its collaborators, so that
+// main.cpp can run it against those of domain/collaborators.hpp and the
+// benchmark against collaborators of its own.
 #pragma once
 
 #include "examples/order_gateway/src/domain/data.hpp"

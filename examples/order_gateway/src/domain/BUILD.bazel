@@ -1,8 +1,8 @@
 load("@rules_cc//cc:defs.bzl", "cc_library")
 
 # What the formulations share: the data (data.hpp), the input and the output
-# formats (input_format.hpp, output_format.hpp), the collaborators the tests
-# and the program run them against (collaborators.hpp), and the failure types of the imperative and the monadic
+# formats (input_format.hpp, output_format.hpp), the collaborators the program
+# runs them against (collaborators.hpp), and the failure types of the imperative and the monadic
 # formulations (failures.hpp).
 cc_library(
     name = "domain",
