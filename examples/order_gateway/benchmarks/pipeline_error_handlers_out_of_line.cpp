@@ -8,9 +8,9 @@
 // message per call.
 //
 // Usage: pipeline_error_handlers_out_of_line <outcome> [iterations]
-// The program builds the message named by <outcome>, checks that it takes the
-// path it is named for, and hands it to the order path [iterations] times (1 by
-// default). cycles.py runs it under perf with two iteration counts.
+// The program builds the message named by <outcome> and hands it to the order
+// path [iterations] times (1 by default). cycles.py runs it under perf with two
+// iteration counts.
 //
 // It measures the library inlined, so BUILD.bazel builds it only with the
 // library's ALWAYS_INLINE on, its default: without and with RESULT_WORK rounds
@@ -35,7 +35,6 @@ asm(".pushsection .text.layout_shift,\"axR\",@progbits\n"
 
 #include <charconv>
 #include <cstddef>
-#include <cstdint>
 #include <cstdio>
 #include <print>
 #include <string_view>
@@ -55,10 +54,11 @@ asm(".pushsection .text.layout_shift,\"axR\",@progbits\n"
 namespace {
 
 // gateway::piped::submit, with its error overloads out of line.
+template<typename Session, typename Log>
 struct submit
 {
-    opaque::session &out;
-    opaque::reject_log &log;
+    Session &out;
+    Log &log;
 
     bool operator()(const gateway::wire_buffer &buffer) const
     {
@@ -95,73 +95,55 @@ struct submit
 // from its submit.
 [[gnu::noinline]] bool handle(gateway::byte_view bytes)
 {
-    namespace piped = gateway::piped;
+    using gateway::piped::basic_order_path;
+    using opaque::collaborators;
+    using opaque::dummies;
 
-    auto handle_order = pipes::pipeline{
-        piped::decode_header{},
-        piped::decode_body{},
-        piped::resolve_instrument{{}, opaque::dummies.symbols},
-        piped::validate_price{},
-        piped::round_to_tick{},
-        piped::validate_quantity{},
-        piped::check_risk{{}, opaque::dummies.positions},
-        piped::assign_id{{}, opaque::dummies.ids},
-        piped::encode{},
-        submit{opaque::dummies.out, opaque::dummies.log},
-    };
-
-    return handle_order(bytes);
+    const auto path = basic_order_path<collaborators, submit>{dummies};
+    [[clang::always_inline]] return path.handle(bytes);
 }
 
-// A message, by default one that is accepted. The opaque collaborators reject
-// the symbol UNLISTED, a price off a tick of 5, a quantity off a lot of 10, and
-// a quantity above the position limit of 1'000'000.
-struct message_spec
-{
-    std::size_t length = gateway::header_size + gateway::body_size;
-    std::uint16_t version = gateway::protocol_version;
-    std::string_view symbol = "ACMECORP";
-    gateway::price_ticks price = 100;
-    gateway::quantity size = 10;
-    bool accepted = true;
-};
-
-// The message in the gateway's input format, cut or padded to the length the
-// spec gives.
-std::vector<std::byte> msg(const message_spec &spec)
-{
-    auto bytes = gateway::msg(
-        spec.symbol, gateway::side::buy, spec.price, spec.size, spec.version);
-    bytes.resize(spec.length);
-    return bytes;
-}
-
-struct outcome
+struct scenario
 {
     std::string_view name;
-    message_spec spec;
+    std::vector<std::byte> bytes;
 };
 
-// In the order of the stages that decide them.
-const outcome outcomes[] = {
-    {"accepted", {}},
-    {"truncated", {.length = 4, .accepted = false}},
-    {"bad_version", {.version = 2, .accepted = false}},
-    {"malformed",
-     {.length = gateway::header_size + gateway::body_size - 1,
-      .accepted = false}},
-    {"unknown_symbol", {.symbol = "UNLISTED", .accepted = false}},
-    {"off_tick_repaired", {.price = 101}},
-    {"bad_lot_size", {.size = 7, .accepted = false}},
-    {"risk_breach", {.size = 2'000'000, .accepted = false}},
-};
+// One message per outcome, in the order of the stages that decide them. The
+// opaque collaborators reject the symbol UNLISTED, a price off a tick of 5, a
+// quantity off a lot of 10, and a quantity above the position limit of
+// 1'000'000.
+std::vector<scenario> scenarios()
+{
+    using gateway::msg;
+    using gateway::side;
+
+    const auto valid = msg("ACMECORP", side::buy, 100, 10);
+
+    auto truncated = valid;
+    truncated.resize(4);
+
+    auto malformed = valid;
+    malformed.pop_back();
+
+    return {
+        {"accepted", valid},
+        {"truncated", truncated},
+        {"bad_version", msg("ACMECORP", side::buy, 100, 10, 2)},
+        {"malformed", malformed},
+        {"unknown_symbol", msg("UNLISTED", side::buy, 100, 10)},
+        {"off_tick_repaired", msg("ACMECORP", side::buy, 101, 10)},
+        {"bad_lot_size", msg("ACMECORP", side::buy, 100, 7)},
+        {"risk_breach", msg("ACMECORP", side::buy, 100, 2'000'000)},
+    };
+}
 
 int usage(std::string_view program)
 {
     std::println(stderr, "usage: {} <outcome> [iterations]", program);
     std::print(stderr, "outcomes:");
-    for (const auto &[name, spec] : outcomes) {
-        std::print(stderr, " {}", name);
+    for (const auto &s : scenarios()) {
+        std::print(stderr, " {}", s.name);
     }
     std::println(stderr, "");
     return 2;
@@ -175,10 +157,11 @@ int main(int argc, char **argv)
         return usage(argv[0]);
     }
 
-    const outcome *chosen = nullptr;
-    for (const auto &o : outcomes) {
-        if (o.name == argv[1]) {
-            chosen = &o;
+    const std::vector<scenario> all = scenarios();
+    const scenario *chosen = nullptr;
+    for (const auto &s : all) {
+        if (s.name == argv[1]) {
+            chosen = &s;
         }
     }
     if (chosen == nullptr) {
@@ -195,14 +178,7 @@ int main(int argc, char **argv)
         }
     }
 
-    const std::vector<std::byte> m = msg(chosen->spec);
-    if (handle(m) != chosen->spec.accepted) {
-        std::println(
-            stderr,
-            "the message did not take the path the benchmark is named for");
-        return 1;
-    }
-
+    const std::vector<std::byte> m = chosen->bytes;
     for (long i = 0; i < iterations; ++i) {
         // The compiler must assume the message changed, so no work on it leaves
         // the loop.

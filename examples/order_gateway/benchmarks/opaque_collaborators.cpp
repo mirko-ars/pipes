@@ -18,7 +18,9 @@ namespace {
 
 // every symbol but UNLISTED resolves to this one instrument
 const symbol_table::entry any_symbol{
-    "ANY", gateway::instrument{1, 5, 10, 1'000'000}};
+    "ANY",
+    gateway::instrument{1, 5, 10, 1'000'000},
+};
 
 }  // namespace
 

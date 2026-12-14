@@ -51,7 +51,12 @@ std::vector<scenario> scenarios()
 template<typename OrderPath>
 std::expected<void, std::string_view> run(byte_view bytes)
 {
-    auto c = make_collaborators();
+    // Two instruments and one open position.
+    collaborators c;
+    c.symbols.emplace(pad_symbol("ACME"), instrument{1, 25, 100, 10'000});
+    c.symbols.emplace(pad_symbol("GLOBEX"), instrument{2, 5, 10, 500});
+    c.positions.positions[2] = 450;
+
     const OrderPath path{c};
     if (path.handle(bytes)) {
         return {};

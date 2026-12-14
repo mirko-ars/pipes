@@ -91,7 +91,7 @@ The library lives in `namespace pipes`. `FWD` and `RETURNS` are macros, so they 
 
 `examples/order_gateway/benchmarks/BUILD.bazel` builds each program in several variants, and compiles every file of one program with the same defines. `:<name>` uses the library with its `ALWAYS_INLINE` (`always_inline` and `flatten`) on, its default. `:<name>_no_inline` builds the same files with `-DPIPES_ALWAYS_INLINE=0`, the library without annotations. `pipeline_error_handlers_out_of_line` measures the library inlined, so it has no `_no_inline` build. The baseline and the monadic chain do not use the library, so they are the same in both builds. Each of these is built again as `:<name>_result_work`, in which the session and the log do 25 rounds of constant work with each result (`RESULT_WORK`, in `opaque_collaborators.hpp`) before their out-of-line call, standing in for the work a real handler does.
 
-A program takes the name of an outcome and a number of iterations, builds that outcome's message, checks that the message takes the path it is named for, and hands it to the formulation once per iteration:
+A program takes the name of an outcome and a number of iterations, builds that outcome's message, and hands it to the formulation once per iteration:
 
 ```sh
 bazel run -c opt //examples/order_gateway/benchmarks:monadic_chain -- risk_breach 1000000

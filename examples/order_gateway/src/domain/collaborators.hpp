@@ -9,7 +9,6 @@
 #include <string_view>
 
 #include "examples/order_gateway/src/domain/data.hpp"
-#include "examples/order_gateway/src/domain/input_format.hpp"
 #include "examples/order_gateway/src/domain/output_format.hpp"
 
 namespace gateway {
@@ -96,8 +95,7 @@ struct reject_log
     }
 };
 
-// Everything one formulation runs against: two instruments and one open
-// position.
+// Everything one formulation runs against.
 struct collaborators
 {
     symbol_table symbols;
@@ -106,14 +104,5 @@ struct collaborators
     session out;
     reject_log log;
 };
-
-inline collaborators make_collaborators()
-{
-    collaborators c;
-    c.symbols.emplace(pad_symbol("ACME"), instrument{1, 25, 100, 10'000});
-    c.symbols.emplace(pad_symbol("GLOBEX"), instrument{2, 5, 10, 500});
-    c.positions.positions[2] = 450;
-    return c;
-}
 
 }  // namespace gateway

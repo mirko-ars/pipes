@@ -6,7 +6,9 @@
 // It is a template on its collaborators, so that main.cpp can run it against
 // those of domain/collaborators.hpp and the benchmark against collaborators of
 // its own. A stage that holds a collaborator is a template on
-// that collaborator's type.
+// that collaborator's type. The final step is submit unless a caller gives
+// another sink, as the benchmark does to keep the sink's error handlers out of
+// line.
 #pragma once
 
 #include <string_view>
@@ -250,7 +252,9 @@ struct submit
     }
 };
 
-template<typename Collaborators>
+template<
+    typename Collaborators,
+    template<typename Session, typename Log> typename Sink = submit>
 struct basic_order_path
 {
     Collaborators &with;
@@ -268,7 +272,7 @@ struct basic_order_path
             check_risk{{}, with.positions},
             assign_id{{}, with.ids},
             encode{},
-            submit{with.out, with.log},
+            Sink{with.out, with.log},
         };
 
         return handle_order(bytes);
