@@ -43,4 +43,43 @@ bind_first(Function &&, FirstArg &&) -> bind_first<Function, FirstArg>;
 template<typename Pipe, typename Function>
 using bind_continuation = bind_first<Pipe, Function>;
 
+/**
+ * @brief A function with its first arguments fixed.
+ *
+ * `bind_front{f, a, b}(args...)` calls `f(a, b, args...)` and returns what @c f
+ * returns. With no arguments fixed, `bind_front{f}(args...)` calls
+ * `f(args...)`. It nests bind_first, one per fixed argument, and stores no
+ * tuple.
+ *
+ * @tparam Function The function.
+ * @tparam Args The fixed arguments, in the order @c f receives them.
+ *
+ * Each is held by reference when given as an lvalue and by value when given as
+ * an rvalue. std::bind_front would store decayed copies of all of them.
+ */
+template<typename Function, typename... Args>
+struct bind_front;
+
+template<typename Function>
+struct bind_front<Function>
+{
+    Function f;
+
+    ALWAYS_INLINE
+    constexpr auto operator()(this auto &&self, auto &&...args)
+        RETURNS(FWD(self).f(FWD(args)...))
+};
+
+template<typename Function, typename Arg>
+struct bind_front<Function, Arg> : public bind_first<Function, Arg>
+{};
+
+template<typename Function, typename Arg, typename... Args>
+struct bind_front<Function, Arg, Args...>
+    : public bind_front<bind_first<Function, Arg>, Args...>
+{};
+
+template<typename Function, typename... Args>
+bind_front(Function &&, Args &&...) -> bind_front<Function, Args...>;
+
 }  // namespace pipes

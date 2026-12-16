@@ -63,3 +63,18 @@ INLINING = {
 ) for suffix, defines in INLINING.items() for name in [
     "rejection",
 ]]
+
+[cc_test(
+    name = "structural_" + name + suffix,
+    size = "small",
+    srcs = ["structural/" + name + ".cpp"],
+    deps = [
+        "//:core",
+        "//:structural",
+        "@catch2//:catch2_main",
+    ],
+    local_defines = defines,
+) for suffix, defines in INLINING.items() for name in [
+    "producer",
+    "fork_join",
+]]

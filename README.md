@@ -1,7 +1,7 @@
 # pipes
 
 A C++23 library for composing continuation-passing *pipes*: function objects that pass their results to a continuation instead of returning them, composed into pipelines for performance-critical code. The repository holds:
-- the library, in three layers (`core`, `elementary`, `error`);
+- the library, in four layers (`core`, `elementary`, `error`, `structural`);
 - tests for every header;
 - examples: one small program per pipe, a tour of the core, and an order gateway written three ways, with benchmarks that compare its pipeline of pipes with its monadic `std::expected` chain and its hand-written imperative code.
 
@@ -13,7 +13,7 @@ The project is a Bazel module. Install [bazelisk](https://github.com/bazelbuild/
 bazel test //...                                    # every test
 bazel run //examples/tour:foundations               # pipes, composition, pipelines
 bazel run //examples/order_gateway/src:main         # one order path, three formulations
-bazel run //examples/pipes:elementary_select        # one pipe on its own; any core_ or elementary_ name
+bazel run //examples/pipes:elementary_select        # one pipe on its own; any <layer>_<pipe> name
 bazel run -c opt //examples/order_gateway/benchmarks:pipeline -- accepted 1000000   # one benchmark, one outcome
 ```
 
@@ -40,10 +40,11 @@ include/pipes/
   core/         language.hpp (FWD, RETURNS), bind.hpp, composition.hpp, pack.hpp, pipeline.hpp
   elementary/   identity, constant, construct, select, conditional, ctconditional, as_pipe, debug
   error/        rejection.hpp
-  core.hpp, elementary.hpp, error.hpp, pipes.hpp     umbrella headers
-tests/            one test per header, in the same three directories
+  structural/   producer, fork_join
+  core.hpp, elementary.hpp, error.hpp, structural.hpp, pipes.hpp     umbrella headers
+tests/            one test per header, in the same four directories
 examples/         small programs that use the library
-  pipes/          one program per pipe, in core/, elementary/ and error/ as in include/pipes/
+  pipes/          one program per pipe, in core/, elementary/, error/ and structural/ as in include/pipes/
   tour/           a guided tour of the core
   order_gateway/  one order path written imperatively, monadically and with pipes
     src/                            the code of the order gateway, and main.cpp, which runs
@@ -55,7 +56,7 @@ examples/         small programs that use the library
   experiments/    self-contained files for Compiler Explorer, not built by Bazel
 ```
 
-The three directories are also the dependency order. `core` depends on nothing, and `elementary` and `error` depend on `core` but not on each other. `BUILD.bazel` declares one target per layer (`//:core`, `//:elementary`, `//:error`) and `//:pipes` for all three. An include across layers that is not declared fails to build.
+The four directories are also the dependency order. `core` depends on nothing, and `elementary`, `error` and `structural` depend on `core` but not on each other. `BUILD.bazel` declares one target per layer (`//:core`, `//:elementary`, `//:error`, `//:structural`) and `//:pipes` for all four. An include across layers that is not declared fails to build.
 
 The library lives in `namespace pipes`. `FWD` and `RETURNS` are macros, so they stay global.
 
@@ -68,13 +69,14 @@ The library lives in `namespace pipes`. `FWD` and `RETURNS` are macros, so they 
 
 ### One example per pipe
 
-`examples/pipes/` holds one small program for each pipe, in `core/`, `elementary/` and `error/` as in `include/pipes/`. Helpers that are not pipes, such as `bind_first`, `bind_continuation`, `error_tag` and the `rejection` concept, have none of their own. Each file is named after its pipe, shows only how that pipe is used, and is one target, `//examples/pipes:<layer>_<pipe>`:
+`examples/pipes/` holds one small program for each pipe, in `core/`, `elementary/`, `error/` and `structural/` as in `include/pipes/`. Helpers that are not pipes, such as `bind_first`, `bind_front`, `bind_continuation`, `producer`, `error_tag` and the `rejection` concept, have none of their own. Each file is named after its pipe, shows only how that pipe is used, and is one target, `//examples/pipes:<layer>_<pipe>`:
 
 | Layer | Pipes |
 | --- | --- |
 | `core` | `compose`, `pipeline` |
 | `elementary` | `identity`, `constant`, `construct`, `decompose`, `select`, `drop_first`, `take_first`, `drop_all`, `reverse`, `conditional`, `as_pipe`, `debug`, `debug_both`, `trace` |
 | `error` | `forwards_rejections` |
+| `structural` | `fork_join` |
 
 ### Benchmarks
 
@@ -125,5 +127,7 @@ The flags are those of the fetched toolchain (`-O2`, plus `-fPIC`, `-fstack-prot
 6. A stage that derives from `forwards_rejections` and has members is an aggregate with an empty base, so its first initializer belongs to the base: write `resolve_instrument{{}, symbols}`, not `resolve_instrument{symbols}`, which clang and GCC reject. Rejection tags carry no members and are written `truncated{}`.
 7. The tests, examples and benchmarks qualify every name of the library (`pipes::pipeline`, `pipes::forwards_rejections`) and never write `using namespace pipes`. For `select` this is necessary: `<sys/select.h>` declares a function `::select`, and the standard library may include it, so an unqualified `select` after `using namespace pipes` is ambiguous.
 8. `decompose` passes the elements of a tuple-like value (`std::tuple`, `std::pair`, `std::array`) to its continuation. It undoes `construct<T>` only when `T` is tuple-like; it does not take an aggregate apart. It calls the continuation with `std::get<I>` over an index sequence instead of through `std::apply`, whose deduced return type turns an invalid call into a hard error; so, like every other pipe, it drops out of overload resolution when the call is invalid, and it is `noexcept` exactly when the call is.
-9. The call operators of the composition machinery (`bind_first`, and with it `bind_continuation` and `pipeline`; `compose_two`, and with it `compose`), of the elementary pipes and of `forwards_rejections` carry `ALWAYS_INLINE`, which is `[[gnu::always_inline, gnu::flatten]]`. A pipeline then compiles to its stages and its sink, with nothing of the composition left between them, and clang no longer stops inlining part-way down a long chain. `debug`, `debug_both` and `trace` do not carry it. Build with `-DPIPES_ALWAYS_INLINE=0` to leave inlining to the compiler. A function marked `noinline`, such as an error handler kept off the expected path, stays a call.
+9. The call operators of the composition machinery (`bind_first`, and with it `bind_continuation` and `pipeline`; `bind_front`; `compose_two`, and with it `compose`), of the elementary pipes, of `forwards_rejections`, and of `fork_join` and its parts (`producer_one` and with it `producer`, `join_produced`, `fork_join_two`) carry `ALWAYS_INLINE`, which is `[[gnu::always_inline, gnu::flatten]]`. A pipeline then compiles to its stages and its sink, with nothing of the composition left between them, and clang no longer stops inlining part-way down a long chain. `debug`, `debug_both` and `trace` do not carry it. Build with `-DPIPES_ALWAYS_INLINE=0` to leave inlining to the compiler. A function marked `noinline`, such as an error handler kept off the expected path, stays a call.
 10. `debug` and `debug_both` write with `std::print` to the destination they are given: `pipes::debug{stderr}` writes to a `std::FILE *`, `pipes::debug{log}` to a `std::ostream`, held by reference. They print with `{}`: a `double` is printed exactly (`30405.374999999996`), a stream's flags have no effect, and a value `std::format` cannot format, such as a rejection tag, is printed as `<?>`. `debug`, `debug_both` and `trace` return what their continuation returns, a reference or `void` included (`debug_both` then writes `<- void`), and drop out of overload resolution when the continuation does not accept the arguments.
+11. `fork_join` returns `void`, and takes at least two branches. Its branches receive the arguments as const lvalues, because each argument has several readers, so a branch that takes a move-only argument by value or a mutable reference is not viable. It is a composition of joins (`join_producers` of `join_produced`) over the branches with their inputs fixed (`producer`), so it stores nothing, and a branch that calls its continuation several times runs the rest of the chain each time. A rejection from the first branch leads the joined arguments, and a stage after the fork-join that inherits `forwards_rejections` passes it on; a rejection from a later branch follows the earlier branches' outputs, and nothing recognizes it.
+12. `bind_front` fixes the first arguments of a function, and `producer` all the inputs of a pipe, which leaves a pipe that takes its continuation alone. They nest `bind_first` and `producer_one`, one per fixed argument, and with none fixed, hold the function or pipe as a member: it may be a reference, which a base class may not. They hold each argument as `compose` holds a stage: an lvalue by reference, an rvalue by value. `std::bind_front` would store decayed copies.

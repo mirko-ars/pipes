@@ -6,8 +6,10 @@
 
 namespace pipes {
 
-// The first of two objects if the answer is true and the second otherwise,
-// with its value category kept.
+/**
+ * @brief The first of two objects if the answer is true and the second
+ *        otherwise, with its value category kept.
+ */
 template<bool Answer>
 ALWAYS_INLINE constexpr auto &&
 choose(std::bool_constant<Answer>, auto &&if_true, auto &&if_false) noexcept

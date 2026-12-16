@@ -34,14 +34,19 @@ template<typename Pipe, typename Function>
 struct pipeline : public bind_continuation<Pipe, Function>
 {};
 
-// one pipe and a sink
+/**
+ * @brief Deduces a pipeline of one pipe and a sink.
+ */
 template<typename Pipe, typename Function>
 pipeline(Pipe &&, Function &&) -> pipeline<Pipe, Function>;
 
-// n pipes and a sink
+/**
+ * @brief Deduces a pipeline of several pipes, composed, and a sink.
+ */
 template<typename P0, typename P1, typename... Rest>
-pipeline(P0 &&, P1 &&, Rest &&...) -> pipeline<
-    typename drop_last_type<compose, P0, P1, Rest...>::type,
-    typename last_type<P0, P1, Rest...>::type>;
+pipeline(P0 &&, P1 &&, Rest &&...)
+    -> pipeline<
+        typename drop_last_type<compose, P0, P1, Rest...>::type,
+        typename last_type<P0, P1, Rest...>::type>;
 
 }  // namespace pipes

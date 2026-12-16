@@ -47,3 +47,14 @@ load("@rules_cc//cc:defs.bzl", "cc_binary")
 ) for name in [
     "forwards_rejections",
 ]]
+
+[cc_binary(
+    name = "structural_" + name,
+    srcs = ["structural/" + name + ".cpp"],
+    deps = [
+        "//:core",
+        "//:structural",
+    ],
+) for name in [
+    "fork_join",
+]]
