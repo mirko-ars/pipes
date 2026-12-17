@@ -12,12 +12,14 @@
 
 namespace {
 
-constexpr auto mid =
-    [](auto &&k, int bid, int ask) RETURNS(FWD(k)((bid + ask) / 2));
-constexpr auto spread =
-    [](auto &&k, int bid, int ask) RETURNS(FWD(k)(ask - bid));
-constexpr auto both = [](auto &&k, int bid, int ask) RETURNS(FWD(k)(bid, ask));
-constexpr auto nothing = [](auto &&k, int, int) RETURNS(FWD(k)());
+constexpr auto mid = [](auto &&k, int bid, int ask)  //
+    RETURNS(FWD(k)((bid + ask) / 2));
+constexpr auto spread = [](auto &&k, int bid, int ask)  //
+    RETURNS(FWD(k)(ask - bid));
+constexpr auto both = [](auto &&k, int bid, int ask)  //
+    RETURNS(FWD(k)(bid, ask));
+constexpr auto nothing = [](auto &&k, int, int)  //
+    RETURNS(FWD(k)());
 
 struct print_two
 {
@@ -107,8 +109,41 @@ SCENARIO(
 }
 
 SCENARIO(
-    "A fork-join returns void, and the answer still travels back through "
-    "every branch",
+    "A fork-join returns what its continuation returns when its branches pass "
+    "the answer back unchanged",
+    "[pipes][structural][fork_join]")
+{
+    constexpr auto digits = [](int a, int b) { return a * 10 + b; };
+    using fork = pipes::fork_join<decltype(mid), decltype(spread)>;
+
+    STATIC_REQUIRE(pipes::fork_join{mid, spread}(digits, 4, 6) == 52);
+    STATIC_REQUIRE(std::is_same_v<
+                   std::invoke_result_t<fork, int &(*)(int, int), int, int>,
+                   int &>);
+    STATIC_REQUIRE(std::is_same_v<
+                   std::invoke_result_t<fork, int && (*)(int, int), int, int>,
+                   int &&>);
+    STATIC_REQUIRE(
+        std::is_void_v<std::invoke_result_t<fork, print_two, int, int>>);
+}
+
+SCENARIO(
+    "The branches of a fork-join transform the answer from the last branch to "
+    "the first",
+    "[pipes][structural][fork_join]")
+{
+    constexpr auto times_ten = [](auto &&k, int x) RETURNS(FWD(k)(x) * 10);
+    constexpr auto plus_one = [](auto &&k, int x) RETURNS(FWD(k)(x) + 1);
+    constexpr auto seven = [](auto...) { return 7; };
+
+    STATIC_REQUIRE(pipes::fork_join{times_ten, plus_one}(seven, 0) == 80);
+    STATIC_REQUIRE(pipes::fork_join{plus_one, times_ten}(seven, 0) == 71);
+    STATIC_REQUIRE(
+        pipes::fork_join{times_ten, plus_one, times_ten}(seven, 0) == 710);
+}
+
+SCENARIO(
+    "The continuation of a fork-join runs inside every branch",
     "[pipes][structural][fork_join]")
 {
     GIVEN("Branches that record their forward and their backward phase")
@@ -123,19 +158,14 @@ SCENARIO(
         };
         auto f = pipes::pipeline{
             pipes::fork_join{branch("p"), branch("q")},
-            [&](int, int) {
-                events.emplace_back("k");
-                return 7;
-            },
+            [&](int, int) { events.emplace_back("k"); },
         };
-
-        STATIC_REQUIRE(std::is_void_v<decltype(f(1))>);
 
         WHEN("It is called")
         {
             f(1);
 
-            THEN("The continuation runs inside both branches")
+            THEN("The branches finish after the continuation, last one first")
             {
                 REQUIRE(
                     events ==
@@ -188,13 +218,12 @@ SCENARIO(
         [](auto &&k, const std::unique_ptr<int> &p) RETURNS(FWD(k)(*p));
     using sink = decltype([](int, int) {});
 
-    STATIC_REQUIRE(
-        std::is_invocable_v<
-            pipes::fork_join<
-                decltype(by_const_reference),
-                decltype(by_const_reference)>,
-            sink,
-            std::unique_ptr<int>>);
+    STATIC_REQUIRE(std::is_invocable_v<
+                   pipes::fork_join<
+                       decltype(by_const_reference),
+                       decltype(by_const_reference)>,
+                   sink,
+                   std::unique_ptr<int>>);
     STATIC_REQUIRE(!std::is_invocable_v<
                    pipes::fork_join<decltype(by_value), decltype(by_value)>,
                    sink,
@@ -242,14 +271,12 @@ SCENARIO(
     "A fork-join holds a branch given as an lvalue by reference",
     "[pipes][structural][fork_join]")
 {
-    STATIC_REQUIRE(
-        std::is_same_v<
-            decltype(pipes::fork_join{mid, spread}),
-            pipes::fork_join<decltype(mid) &, decltype(spread) &>>);
-    STATIC_REQUIRE(
-        std::is_same_v<
-            decltype(pipes::fork_join{mid, decltype(spread){}}),
-            pipes::fork_join<decltype(mid) &, decltype(spread)>>);
+    STATIC_REQUIRE(std::is_same_v<
+                   decltype(pipes::fork_join{mid, spread}),
+                   pipes::fork_join<decltype(mid) &, decltype(spread) &>>);
+    STATIC_REQUIRE(std::is_same_v<
+                   decltype(pipes::fork_join{mid, decltype(spread){}}),
+                   pipes::fork_join<decltype(mid) &, decltype(spread)>>);
 
     GIVEN("A fork-join of a branch that counts its calls")
     {

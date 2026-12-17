@@ -15,11 +15,10 @@ struct fork_join_two
 
     ALWAYS_INLINE
     constexpr auto operator()(this auto &&self, auto &&k, auto &&...args)
-        RETURNS(
-            void(join_producers{
-                producer{FWD(self).first, std::as_const(args)...},
-                producer{FWD(self).second, std::as_const(args)...},
-            }(FWD(k))))
+        RETURNS((join_producers{
+            producer{FWD(self).first, std::as_const(args)...},
+            producer{FWD(self).second, std::as_const(args)...},
+        }(FWD(k))))
 };
 
 /**
@@ -38,10 +37,11 @@ struct fork_join_two
  * branch that must, such as one taking a std::unique_ptr by value, is not
  * viable.
  *
- * A fork-join returns @c void. The answer of @c k still travels back through
- * every branch, and is discarded at the end, because no single branch's result
- * is the answer of the whole: each branch must accept as its continuation's
- * result what the branch after it returns.
+ * The answer of @c k travels back through every branch, from the last to the
+ * first, and a fork-join returns what its first branch returns. Branches that
+ * return their continuation's answer unchanged make that the answer of @c k.
+ * Each branch must accept as its continuation's result what the branch after it
+ * returns.
  *
  * Every part is written with RETURNS, so a fork-join whose branches or
  * continuation do not accept the values is removed from overload resolution.
@@ -61,6 +61,11 @@ struct fork_join_two
  *
  * pipes::pipeline{pipes::fork_join{mid, spread}, print_two}(100, 104);
  * // print_two receives 102 and 4
+ *
+ * auto is_wide = [](int mid, int spread) { return spread * 100 > mid; };
+ *
+ * pipes::pipeline{pipes::fork_join{mid, spread}, is_wide}(100, 104);
+ * // returns true
  * @endcode
  */
 template<typename Pipe0, typename... Pipes>
